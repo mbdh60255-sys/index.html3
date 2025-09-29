@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دردشة بسيطة محلية</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6f8}
+.container{max-width:800px;margin:20px auto;background:white;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:250px 1fr;box-shadow:0 6px 24px rgba(0,0,0,0.12)}
+.sidebar{padding:12px;border-left:6px solid rgba(0,0,0,0.03)}
+.main{display:flex;flex-direction:column}
+.header{font-weight:700;padding:12px;border-bottom:1px solid #eef4f5}
+.list{overflow:auto;flex:1;margin-top:12px}
+.contact{padding:8px;border-radius:8px;cursor:pointer;margin-bottom:6px;background:#f4f8f7}
+.contact:hover{background:#e2f0ee}
+.messages{flex:1;padding:12px;overflow:auto;background:#fafafa}
+.msg{margin:6px 0;padding:8px 12px;border-radius:10px;max-width:70%}
+.me{background:#dcf8c6;margin-left:auto}
+.you{background:#fff;margin-right:auto;border:1px solid #e6ebee}
+.composer{display:flex;gap:6px;padding:10px;border-top:1px solid #eef4f5}
+input,button{padding:8px;border-radius:6px;border:1px solid #e6ebee;font-size:14px}
+button{cursor:pointer;background:#0b6671;color:white;border:none}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="sidebar">
+    <div>
+      <div style="margin-bottom:6px;font-weight:700">تسجيل الدخول</div>
+      <input id="loginNumber" placeholder="رقمك" style="width:100%;margin-bottom:6px">
+      <button id="loginBtn" style="width:100%">تسجيل</button>
+    </div>
+    <div style="margin-top:12px">
+      <div style="margin-bottom:6px;font-weight:700">جهات الاتصال</div>
+      <input id="newContactNumber" placeholder="رقم صديق" style="width:100%;margin-bottom:6px">
+      <button id="addContactBtn" style="width:100%">إضافة</button>
+    </div>
+    <div class="list" id="contactsList"></div>
+  </div>
+  <div class="main">
+    <div class="header" id="chatHeader">اختر جهة اتصال</div>
+    <div class="messages" id="messages"></div>
+    <div class="composer">
+      <input id="messageInput" placeholder="اكتب رسالتك..." style="flex:1">
+      <button id="sendBtn">إرسال</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// التخزين المحلي
+const LS_KEY = 'localChatDemo';
+let store = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+if(!store.users) store = {users:{}, contacts:{}, chats:{}};
+
+let currentUser = null;
+let activeContact = null;
+
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(store)); }
+
+function renderContacts() {
+  const list = document.getElementById('contactsList');
+  list.innerHTML = '';
+  const contacts = Object.keys(store.contacts[currentUser] || {});
+  contacts.forEach(num => {
+    const div = document.createElement('div');
+    div.className='contact';
+    div.textContent = num;
+    div.onclick = ()=> openChat(num);
+    list.appendChild(div);
+  });
+}
+
+function openChat(contact){
+  activeContact = contact;
+  document.getElementById('chatHeader').textContent = 'الدردشة مع ' + contact;
+  renderMessages();
+}
+
+function renderMessages(){
+  const msgDiv = document.getElementById('messages');
+  msgDiv.innerHTML='';
+  if(!activeContact) return;
+  const key = [currentUser,activeContact].sort().join(':');
+  const msgs = store.chats[key] || [];
+  msgs.forEach(m=>{
+    const div = document.createElement('div');
+    div.className='msg ' + (m.from===currentUser ? 'me':'you');
+    div.textContent = m.text;
+    msgDiv.appendChild(div);
+  });
+  msgDiv.scrollTop = msgDiv.scrollHeight;
+}
+
+// تسجيل دخول
+document.getElementById('loginBtn').onclick = ()=>{
+  const num = document.getElementById('loginNumber').value.trim();
+  if(!num){ alert('ادخل رقمك'); return; }
+  currentUser = num;
+  if(!store.contacts[currentUser]) store.contacts[currentUser]={};
+  save();
+  renderContacts();
+  alert('تم تسجيل الدخول كـ ' + currentUser);
+};
+
+// إضافة صديق
+document.getElementById('addContactBtn').onclick = ()=>{
+  if(!currentUser){ alert('سجّل دخولك أولاً'); return; }
+  const friend = document.getElementById('newContactNumber').value.trim();
+  if(!friend){ alert('ادخل رقم الصديق'); return; }
+  store.contacts[currentUser][friend]=true;
+  // تأكد أن الصديق يمكنه رؤية المستخدم عند تسجيل الدخول لاحقاً
+  if(!store.contacts[friend]) store.contacts[friend]={};
+  store.contacts[friend][currentUser]=true;
+  save();
+  renderContacts();
+};
+
+// إرسال رسالة
+document.getElementById('sendBtn').onclick = ()=>{
+  const text = document.getElementById('messageInput').value.trim();
+  if(!text || !activeContact || !currentUser) return;
+  const key = [currentUser,activeContact].sort().join(':');
+  if(!store.chats[key]) store.chats[key]=[];
+  store.chats[key].push({from:currentUser,text});
+  save();
+  renderMessages();
+  document.getElementById('messageInput').value='';
+};
+
+// فتح محادثة تلقائياً إذا هناك صديق
+if(currentUser) renderContacts();
+</script>
+</body>
+  </html>
